@@ -6,10 +6,40 @@ import UIKit
 struct SyncConfig: Codable, Sendable {
     let token, certSha256, host, `public`: String
     let port: Int
-    var lan: [String]? = nil    // 打包那一刻 Mac 的局域网地址，第一次连接时有个起点
+    var lan: [String]? = nil    // 出码那一刻 Mac 的局域网地址，第一次连接时有个起点
 }
 
-/// 跟 Mac 通话。直连用自签证书、只认内置的那张；走域名按系统规则验证书。两条路都要带密钥。
+extension SyncConfig {
+    /// 存在 App 自己的目录里，「文件」App 看不到，也不进备份
+    static let file = URL.applicationSupportDirectory.appending(path: "mac.json")
+
+    /// 认 Mac 网页给的连接码：memoloop://link?c=…。内容不对就当没有，不往下用
+    init?(code: String) {
+        guard let u = URLComponents(string: code.trimmingCharacters(in: .whitespacesAndNewlines)), u.scheme?.lowercased() == "memoloop", u.host == "link",
+              var b = u.queryItems?.first(where: { $0.name == "c" })?.value else { return nil }
+        b = b.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        b += String(repeating: "=", count: (4 - b.count % 4) % 4)
+        guard let d = Data(base64Encoded: b), let c = try? JSONDecoder().decode(SyncConfig.self, from: d), c.valid else { return nil }
+        self = c
+    }
+
+    var valid: Bool {
+        func ok(_ s: String, _ re: String) -> Bool { s.range(of: "^(?:\(re))$", options: .regularExpression) != nil }
+        return ok(token, "[A-Za-z0-9_-]{32,128}") && ok(certSha256, "[0-9a-f]{64}") && ok(host, "[A-Za-z0-9.-]{1,253}") && (1...65535).contains(port)
+            && (`public`.isEmpty || ok(`public`, "https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?"))
+            && (lan ?? []).allSatisfy { ok($0, "[0-9]{1,3}(\\.[0-9]{1,3}){3}") }
+    }
+
+    func save() throws {
+        try FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: Self.file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var f = Self.file, v = URLResourceValues()
+        v.isExcludedFromBackup = true
+        try f.setResourceValues(v)
+    }
+}
+
+/// 跟 Mac 通话。直连用自签证书、只认连接码里写的那张；走域名按系统规则验证书。两条路都要带密钥。
 final class MacLink: NSObject, URLSessionDelegate, @unchecked Sendable {
     struct Failure: LocalizedError { let errorDescription: String? }
     let conf: SyncConfig
@@ -99,16 +129,19 @@ final class MacSync {
 
     @ObservationIgnored private let store: Store
     @ObservationIgnored private let band: Band
-    @ObservationIgnored private let link: MacLink?
+    private var link: MacLink?
+    /// 扫码或粘贴来的，等用户点头才换
+    var offer: SyncConfig?
+    var linked: Bool { link != nil }
     @ObservationIgnored private var running: Task<Void, Never>?
     @ObservationIgnored private var again = false
     @ObservationIgnored private var delayed: Task<Void, Never>?
     @ObservationIgnored private var base: String?
 
-    init(store: Store, band: Band, config: URL? = Bundle.main.url(forResource: "sync", withExtension: "json")) {
+    init(store: Store, band: Band, config: URL = SyncConfig.file) {
         self.store = store
         self.band = band
-        link = config.flatMap { try? JSONDecoder().decode(SyncConfig.self, from: Data(contentsOf: $0)) }.map(MacLink.init)
+        link = (try? JSONDecoder().decode(SyncConfig.self, from: Data(contentsOf: config))).flatMap { $0.valid ? MacLink($0) : nil }
         store.onEdit = { [weak self] in self?.poke() }
         band.freeBand = { [weak self] in try await self?.freeBand() ?? false }
     }
@@ -116,6 +149,20 @@ final class MacSync {
     @ObservationIgnored var onRename: (String, Recording?) -> Void = { _, _ in }
     /// 自检时关掉自动同步，免得打乱步骤
     @ObservationIgnored var auto = true
+
+    /// 看懂了就先问一声，不直接换：换了以后录音会传到那台 Mac
+    func read(code: String) {
+        if let c = SyncConfig(code: code) { offer = c } else { phase = .failed("这不是连接码。在 Mac 网页的「手环同步」里点「连接手机」，再扫码或复制。") }
+    }
+
+    func connect(_ c: SyncConfig) async {
+        await running?.value      // 正在传的让它传完，别传到一半换地方
+        do { try c.save() } catch { phase = .failed("连接信息没存上：\(error.localizedDescription)"); return }
+        UserDefaults.standard.removeObject(forKey: "macLan")
+        link = MacLink(c)
+        base = nil
+        await sync()
+    }
 
     /// 还有东西在等 Mac，就勤快点看
     var waiting: Bool { band.pulled.contains { $0.doneAt == nil } || !store.pendingEdits.isEmpty }
@@ -156,7 +203,7 @@ final class MacSync {
 
     private func once() async {
         expire()
-        guard let link else { phase = .failed("还没有连 Mac 的密钥：在 Mac 上运行 ios/tools/link_mac.py，再重新编译安装"); return }
+        guard let link else { phase = .idle; return }
         if case .running = phase {} else { phase = .running("正在找 Mac") }
         do {
             let r = try await link.route()

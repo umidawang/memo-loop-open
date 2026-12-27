@@ -27,6 +27,13 @@ struct MemoLoopApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .onOpenURL { mac.read(code: $0.absoluteString) }
+                .alert("连到这台 Mac？", isPresented: .init(get: { mac.offer != nil }, set: { if !$0 { mac.offer = nil } }), presenting: mac.offer) { c in
+                    Button("连接") { Task { await mac.connect(c) } }
+                    Button("取消", role: .cancel) {}
+                } message: { c in
+                    Text("\(c.host)\(c.public.isEmpty ? "" : "\n\(c.public)")\n\n录音会传到这台 Mac。不是你自己的就点取消。")
+                }
                 .environment(store)
                 .environment(player)
                 .environment(band)

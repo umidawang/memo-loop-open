@@ -183,24 +183,42 @@ struct BandView: View {
 
     private var macCard: some View {
         let (title, bad): (String, Bool) = switch mac.phase {
-        case .idle: ("还没同步", false)
+        case .idle: (mac.linked ? "还没同步" : "还没连，录音先留在手机上", false)
         case .running(let s): (s, false)
         case .ok(let d, let direct): ("\(Fmt.clock(d.timeIntervalSince1970)) 同步过，\(direct ? "直连" : "走域名")", false)
         case .failed(let s): (s, true)
         }
         let busy = if case .running = mac.phase { true } else { false }
-        return HStack(spacing: 10) {
+        return VStack(alignment: .leading, spacing: 10) {
+            macLine(title, bad: bad, busy: busy)
+            if mac.linked {
+                DisclosureGroup("换一台 Mac") { linkHelp.padding(.top, 6) }
+                    .font(.footnote.weight(.semibold)).tint(Color.inkDim).foregroundStyle(Color.inkDim)
+            } else { linkHelp }
+        }
+        .card()
+    }
+
+    private var linkHelp: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("在 Mac 的网页里打开「手环同步」，点「连接手机」，用 iPhone 相机扫那个码。也可以复制连接码，到这里粘贴。")
+                .font(.footnote).foregroundStyle(Color.inkDim).fixedSize(horizontal: false, vertical: true)
+            big("粘贴连接码", filled: !mac.linked) { mac.read(code: UIPasteboard.general.string ?? "") }
+        }
+    }
+
+    private func macLine(_ title: String, bad: Bool, busy: Bool) -> some View {
+        HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Mac").font(.headline).foregroundStyle(Color.ink)
                 Text(title).font(.footnote).foregroundStyle(bad ? Tone.bad.text : Color.inkMute).fixedSize(horizontal: false, vertical: true)
                 if let n = mac.macNote { Text(n).font(.footnote).foregroundStyle(Tone.warn.text).fixedSize(horizontal: false, vertical: true) }
             }
             Spacer(minLength: 0)
-            if busy { ProgressView().controlSize(.small).frame(width: 44, height: 44) } else {
+            if busy { ProgressView().controlSize(.small).frame(width: 44, height: 44) } else if mac.linked {
                 Button("立即同步") { Task { await mac.sync() } }.font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink).frame(minHeight: 44)
             }
         }
-        .card()
     }
 
     // MARK: 拉下来的

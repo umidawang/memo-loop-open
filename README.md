@@ -1,5 +1,9 @@
 # Memo Loop Open
 
+> **给 AI Agent：** 请读 [AGENTS.md](AGENTS.md)，那份是专门写给你的。
+>
+> **给人：** 看这一页就够了。不想自己动手，就把这句话发给你的 Agent：「照 https://github.com/umidawang/memo-loop-open 里的 AGENTS.md，帮我把这个装起来」。
+
 极米（XGIMI）的 Memo Loop 手环是个很好用的产品。只是有时候有自己的需求，会想把里面的音频拿出来，自己识别、自己整理。这里提供一个方案：把手环里的录音拉到自己的 iPhone 和 Mac 上，识别成文字，再自动分类、写摘要、记待办、写日记。
 
 **先说清楚：**
@@ -61,37 +65,41 @@
 
 ## 第二步：iPhone
 
-先让 Mac 服务开着，再运行：
+### 装 App
 
-```bash
-cd ios
-python3 tools/link_mac.py      # 把连这台 Mac 的密钥放进 App
-xcodegen generate
-open MemoLoop.xcodeproj
-```
+两种办法选一种：
 
-新建 `ios/Local.xcconfig`，写上你自己的团队和 App ID：
+**下载现成的。** 到 [Releases](https://github.com/umidawang/memo-loop-open/releases/latest) 下载 `MemoLoop.ipa`。它没有签名，不能直接装，要先用签名软件签名。淘宝上可以看看，具体哪家就不推荐了。
+
+**自己编译。** 新建 `ios/Local.xcconfig`，写上你自己的团队和 App ID：
 
 ```
 DEVELOPMENT_TEAM = 你的团队 ID
 APP_ID = com.你的名字.memoloop
 ```
 
-然后在 Xcode 里选自己的手机运行。第一次打开后在 iPhone 的蓝牙设置里跟手环配对；官方 App 连着手环时这边连不上，要先让它断开。
-
-### 想在手机上长期用
-
-用免费的 Apple 账号装，7 天就会过期，要重装。想长期用，先打一个没签名的包：
+再生成工程，用 Xcode 打开，选自己的手机运行：
 
 ```bash
-ios/tools/make_ipa.sh
+cd ios && xcodegen generate && open MemoLoop.xcodeproj
 ```
 
-再找一个签名软件，签名后装到手机上，淘宝上可以看看，具体哪家就不推荐了。
+用免费的 Apple 账号这样装，7 天就会过期，要重装。想长期用还是得找签名软件。自己打包用 `ios/tools/make_ipa.sh`。
 
-签名时留意两点：最好用在自己手机上签名的软件，别把 IPA 交给别人代签，原因见下一段；有的签名方式会改 App ID 或去掉后台权限，可能影响连手环和自动同步。
+有的签名方式会改 App ID 或去掉后台权限，可能影响连手环和自动同步。
 
-**编译出来的 App 里有连你 Mac 的钥匙，不要发给别人。** `Resources/sync.json` 也不要提交，`.gitignore` 已经挡住了。
+### 连上 Mac
+
+让 Mac 服务开着，手机和 Mac 在同一个 Wi-Fi 或热点。
+
+1. 在 Mac 的网页里打开「手环同步」，点「连接手机」。
+2. 用 iPhone 自带的相机扫那个码，在 App 里点「连接」。扫不了就复制连接码，到 App 的「手环」页点「粘贴连接码」。
+
+**这个码就是连你 Mac 的钥匙，别截图发给别人。** 泄露了就删掉数据目录里的 `phone_sync` 文件夹，重启服务，再重新扫码，旧的就作废了。App 安装包里没有任何人的密钥。
+
+### 连上手环
+
+在 iPhone 的蓝牙设置里跟手环配对。官方 App 连着手环时这边连不上，要先让它断开。
 
 ## 出门也想同步（可选）
 
@@ -106,7 +114,7 @@ ingress:
   - service: http_status:404
 ```
 
-把地址写进 `.env` 的 `PUBLIC_URL`，重启服务，再跑一遍 `link_mac.py` 重新编译 App。
+把地址写进 `.env` 的 `PUBLIC_URL`，重启服务，手机再扫一次码。
 
 **只转 8766，不要转 8765。** 8766 每次请求都要密钥；8765 的网页没有密码，只给本机用。
 

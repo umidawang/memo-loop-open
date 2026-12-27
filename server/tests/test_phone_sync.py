@@ -1,4 +1,5 @@
 """手机同步入口的端到端测试：在临时目录里起一套真服务，用现编的声音当素材，不碰正式数据。"""
+import base64
 import gzip
 import hashlib
 import http.client
@@ -102,6 +103,29 @@ class PhoneSyncTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(ssl.PEM_cert_to_DER_cert(c)).hexdigest(), self.conf["certSha256"])
         for f in ("key.pem", "app.json"):
             self.assertEqual(os.stat(f"{self.d}/keys/{f}").st_mode & 0o077, 0)
+
+    def test_11_link_code(self):
+        def ask(**h):
+            c = http.client.HTTPConnection("127.0.0.1", self.web.server_port, timeout=10)
+            c.request("POST", "/api/phone/link", b"{}", h)
+            r = c.getresponse()
+            return r.status, json.loads(r.read())
+        import web_app
+        old, web_app.PHONE = web_app.PHONE, None
+        try:
+            self.assertEqual(ask()[0], 503)
+            web_app.PHONE = self.srv.sync
+            st, d = ask()
+            self.assertEqual(st, 200)
+            raw = urllib.parse.parse_qs(urllib.parse.urlparse(d["code"]).query)["c"][0]
+            got = json.loads(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)))
+            self.assertEqual({k: got[k] for k in self.conf}, self.conf)
+            self.assertIsInstance(got["lan"], list)
+            self.assertIn("viewBox", d["qr"])       # 没有它，网页缩放时码会被裁掉
+            st, d = ask(Origin="https://evil.example")
+            self.assertEqual((st, "code" in d), (403, False))
+        finally:
+            web_app.PHONE = old
 
     def test_2_upload_partial_then_whole(self):
         start = START

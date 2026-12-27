@@ -1888,6 +1888,12 @@ body {
 .phone-row b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-row small { grid-column: 1; font-size: 12px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .phone-row .pill { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.phone-link { display: flex; gap: 18px; flex-wrap: wrap; padding: 4px 0 16px; font-size: 13px; line-height: 1.6; color: var(--ink-dim); }
+.phone-link[hidden] { display: none; }
+.phone-link > div:last-child { flex: 1 1 220px; }
+.phone-link p { margin: 0 0 8px; }
+.phone-link .warn { color: var(--amber); }
+.phone-link-qr svg { display: block; width: 264px; height: 264px; }
 .kv-list { margin: 0; display: grid; grid-template-columns: auto 1fr; font-size: 13px; }
 .kv-list dt, .kv-list dd { margin: 0; padding: 9px 0; border-top: 1px solid var(--border); }
 .kv-list dt { color: var(--ink-dim); padding-right: 24px; }

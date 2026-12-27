@@ -304,6 +304,16 @@
               <h2 class="card-title">手环和手机</h2>
               <p class="card-desc" id="phoneBandAt">手机还没报过手环状态</p>
             </div>
+            <button class="btn btn-sm" id="btnPhoneLink" type="button" aria-expanded="false" aria-controls="phoneLink">连接手机</button>
+          </div>
+          <div class="phone-link" id="phoneLink" hidden>
+            <div class="phone-link-qr" id="phoneLinkQr"></div>
+            <div>
+              <p>手机先装好「行动」，再用 iPhone 自带的相机扫这个码。</p>
+              <p>扫不了就点下面复制，在 App 的「手环」页点「粘贴连接码」。手机和 Mac 要在同一个 Wi-Fi 或热点。</p>
+              <p class="warn">这个码就是连这台 Mac 的钥匙，别截图发给别人。</p>
+              <button class="btn btn-sm" id="btnCopyLink" type="button">复制连接码</button>
+            </div>
           </div>
           <dl class="kv-list" id="phoneFacts"></dl>
         </section>

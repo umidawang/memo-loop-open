@@ -366,6 +366,23 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
 
+        if path == "/api/phone/link":
+            # 里面有连这台 Mac 的密钥：就算网页被开放到局域网，也只给本机看
+            if self.client_address[0] not in ("127.0.0.1", "::1"):
+                self._send_json(403, {"ok": False, "error": "只能在这台 Mac 上看连接码"})
+                return
+            if not PHONE:
+                self._send_json(503, {"ok": False, "error": "手机同步没启动，看运行日志里的原因"})
+                return
+            code = PHONE.link_code()
+            try:
+                import segno
+                qr = segno.make(code, error="l", micro=False).svg_inline(border=4, light="#fff", omitsize=True)
+            except ImportError:      # 旧环境没装 segno，复制连接码照样能用
+                qr = ""
+            self._send_json(200, {"ok": True, "code": code, "qr": qr})
+            return
+
         if path == "/api/open_folder":
             subprocess.Popen(["open", OUT_DIR])
             self._send_json(200, {"ok": True})

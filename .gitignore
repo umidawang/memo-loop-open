@@ -1,6 +1,5 @@
 # 连你 Mac 的钥匙、你的开发者团队：绝对不要提交
-ios/Resources/*
-!ios/Resources/.gitkeep
+ios/Resources/
 ios/Local.xcconfig
 .env
 *.pem

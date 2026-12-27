@@ -1081,7 +1081,7 @@
     $("btnTopReconnect").style.display = byPhone && !using ? "none" : "inline-flex";
     $("btSep").style.display = byPhone && !using ? "none" : "";
 
-    $("phoneSeen").textContent = p.seenAt ? `${phoneAgo(p.seenAt)}同步过` : "手机还没连过。在手机上打开「行动」就会自动连。";
+    $("phoneSeen").textContent = p.seenAt ? `${phoneAgo(p.seenAt)}同步过` : "手机还没连过。点右边「连接手机」，用 iPhone 扫码。";
     $("phoneRoute").style.display = p.seenAt ? "inline-flex" : "none";
     $("phoneRoute").textContent = p.route === "tunnel" ? "走域名" : "直连";
 
@@ -1103,7 +1103,7 @@
     if ($("phoneList").dataset.html !== html) { $("phoneList").innerHTML = html; $("phoneList").dataset.html = html; }
 
     const b = p.band || {};
-    $("phoneBandAt").textContent = b.at ? `${phoneAgo(b.at)}读到的，不是实时` : p.seenAt ? "手机还没报过手环状态，装 1.3 版后会有" : "手机还没报过手环状态";
+    $("phoneBandAt").textContent = b.at ? `${phoneAgo(b.at)}读到的，不是实时` : p.seenAt ? "手机还没报过手环状态" : "手机还没报过手环状态";
     const hm = (s) => secToTimeInput(s);
     const facts = [];
     const add = (k, v, warn) => facts.push(`<dt>${k}</dt><dd${warn ? ' class="warn"' : ""}>${escHtml(v)}</dd>`);
@@ -1530,6 +1530,26 @@
       showBanner("error", e.message);
     }
   }
+
+  let linkCode = "";
+  $("btnPhoneLink").addEventListener("click", async () => {
+    const box = $("phoneLink"), open = box.hidden;
+    if (open) {
+      try {
+        const r = await api("/api/phone/link", "POST", {});
+        linkCode = r.code;
+        $("phoneLinkQr").innerHTML = r.qr || "<p>没装生成二维码的组件，用下面的连接码。</p>";
+      } catch (e) { showBanner("err", e.message); return; }
+    } else { linkCode = ""; $("phoneLinkQr").innerHTML = ""; }
+    box.hidden = !open;
+    $("btnPhoneLink").textContent = open ? "收起" : "连接手机";
+    $("btnPhoneLink").setAttribute("aria-expanded", String(open));
+  });
+  $("btnCopyLink").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(linkCode); $("btnCopyLink").textContent = "复制好了"; }
+    catch { $("btnCopyLink").textContent = "没复制成，再点一次"; }
+    setTimeout(() => { $("btnCopyLink").textContent = "复制连接码"; }, 2000);
+  });
 
   $("ownerTabs").addEventListener("click", async (ev) => {
     const btn = ev.target.closest("[data-owner]");

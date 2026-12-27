@@ -3,8 +3,9 @@
 
 手机从手环拉到录音后传到这里，按蓝牙同步同样的规则入库、去重、排队转写；手机再把纪要、收藏的声音取回去。
 在一起时手机直连本机 8766 端口；出门走用户自己的 https 地址（例如 Cloudflare 隧道）转到同一个端口。
-全程 TLS（自签证书，App 里认指纹）+ 256 位密钥。密钥和证书放在数据目录的 phone_sync/，不在代码里。
+全程 TLS（自签证书，App 核对指纹）+ 256 位密钥。密钥和证书放在数据目录的 phone_sync/，不在代码里。
 """
+import base64
 import contextlib
 import gzip
 import hashlib
@@ -38,7 +39,7 @@ MAX_BODY = 64 * 1024 * 1024
 
 
 def ensure_keys(key_dir: str = KEY_DIR) -> Dict[str, Any]:
-    """第一次运行时生成密钥和证书；返回要放进 App 的连接信息。"""
+    """第一次运行时生成密钥和证书；返回手机要用的连接信息。"""
     os.makedirs(key_dir, mode=0o700, exist_ok=True)
     cert, key, conf = (os.path.join(key_dir, n) for n in ("cert.pem", "key.pem", "app.json"))
     if not (os.path.isfile(cert) and os.path.isfile(key)):
@@ -91,6 +92,11 @@ class PhoneSync:
                 self.seen: Dict[str, Any] = json.load(f)
         except (OSError, ValueError):
             self.seen = {}
+
+    def link_code(self) -> str:
+        """连接码：手机扫码或粘贴后就能连这台 Mac。里面有密钥，等于钥匙，只在本机网页上显示。"""
+        raw = json.dumps({**self.conf, "lan": lan_ips()}, separators=(",", ":")).encode()
+        return "memoloop://link?c=" + base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
     # ---- 手机最近的情况，给网页看 ----
 

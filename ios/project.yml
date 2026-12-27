@@ -16,9 +16,6 @@ targets:
     sources:
       - path: Sources
       - path: Assets.xcassets
-      - path: Resources       # sync.json 由 tools/link_mac.py 生成；没有也能编译，只是连不上 Mac
-        buildPhase: resources
-        excludes: [.gitkeep]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
@@ -32,6 +29,7 @@ targets:
         CFBundleDevelopmentRegion: zh-Hans
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes: [{ CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER).link, CFBundleURLSchemes: [memoloop] }]   # 扫 Mac 网页上的码
         UILaunchScreen: { UIColorName: LaunchBG }
         UIBackgroundModes: [audio, external-accessory, bluetooth-central, fetch]
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).refresh]
