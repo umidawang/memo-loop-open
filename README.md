@@ -1,0 +1,103 @@
+# Memo Loop Open
+
+把 XGIMI Memo Loop 手环里的录音拉到自己的 iPhone 和 Mac 上，识别成文字，自动分类、写摘要、记待办、写日记。
+
+> 非官方项目，跟极米没有关系，也没有得到他们的认可。只在 MP001（固件 1.0.1.264）上试过，换型号或换固件可能不能用。**手环传完一段录音就会自己删掉那一段**，先拿不重要的录音试。
+
+## 它怎么工作
+
+```
+手环 ──蓝牙──▶ iPhone App ──加密直连 / 你自己的域名──▶ Mac 服务 ──▶ 识别、分类、摘要、日记
+                    ◀────────────── 纪要取回手机 ──────────────
+```
+
+- **手环归手机用**：App 手动拉，或者隔 30 / 60 / 120 分钟在后台自动拉一次。也可以在网页里改成由 Mac 直接连手环。
+- **Mac 负责重活**：排队识别、分类、写摘要；网页在 `http://127.0.0.1:8765`。
+- **手机不囤录音**：Mac 识别完 24 小时后，手机上的声音自动删掉，点了星标的留下。没留的在 Mac 上，点播放会现取。
+- 播放时能看出哪段有人声，也能只听人声。
+
+## 要准备什么
+
+| | |
+|---|---|
+| Mac | macOS，Python 3.11 以上，`brew install ffmpeg` |
+| iPhone | iOS 17 以上；编译要 Xcode 和 `brew install xcodegen` |
+| 语音识别 | 二选一：Vokie 桌面版并装好它的命令行，或者你自己的识别程序（见 `.env.example` 的 `ASR_COMMAND`） |
+| AI 模型 | 可以不配。不配就用本地关键词规则分类和摘句子，不联网 |
+
+## 第一步：Mac
+
+双击 `server/start.command`。第一次会装依赖，然后打开 <http://127.0.0.1:8765>。
+
+进「设置」填自己的东西：
+
+- **选项卡**：录音分成哪几类。每一类有名字、颜色、说明（给 AI 看）和关键词（没配 AI 时靠它分类），最多 8 类。改名后旧录音跟着改；删掉的分类，里面的录音变成「未分类」。
+- **日记**：把其中一类自动写成日记。可以改名字、改存放位置，写上你的背景和要求，还有语音识别老听错的词。不想要就关掉。
+- **AI 模型**：OpenAI 兼容接口、Gemini、Vertex AI，填你自己的 Key。
+
+数据都在 `~/Library/Application Support/MemoLoopOpen`，跟代码分开。想换地方就设环境变量 `MEMOLOOP_HOME`。
+
+## 第二步：iPhone
+
+先让 Mac 服务开着，再运行：
+
+```bash
+cd ios
+python3 tools/link_mac.py      # 把连这台 Mac 的密钥放进 App
+xcodegen generate
+open MemoLoop.xcodeproj
+```
+
+新建 `ios/Local.xcconfig`，写上你自己的团队和 App ID：
+
+```
+DEVELOPMENT_TEAM = 你的团队 ID
+APP_ID = com.你的名字.memoloop
+```
+
+然后在 Xcode 里选自己的手机运行。第一次打开后在 iPhone 的蓝牙设置里跟手环配对；官方 App 连着手环时这边连不上，要先让它断开。
+
+**编译出来的 App 里有连你 Mac 的钥匙，不要发给别人。** `Resources/sync.json` 也不要提交，`.gitignore` 已经挡住了。
+
+## 出门也想同步（可选）
+
+不设的话，手机和 Mac 在同一个 Wi-Fi 或热点里才同步。想随时同步，要有一个 https 地址能转到 Mac 的 8766 端口，比如用自己的域名开 Cloudflare 隧道：
+
+```yaml
+# cloudflared 配置
+ingress:
+  - hostname: memo.example.com
+    service: https://127.0.0.1:8766
+    originRequest: { noTLSVerify: true }     # 本机用的是自签证书
+  - service: http_status:404
+```
+
+把地址写进 `.env` 的 `PUBLIC_URL`，重启服务，再跑一遍 `link_mac.py` 重新编译 App。
+
+**只转 8766，不要转 8765。** 8766 每次请求都要密钥；8765 的网页没有密码，只给本机用。
+
+## 你的数据去了哪里
+
+- 录音、文字、纪要存在你的 Mac 和手机上，本项目没有服务器。
+- 用 Vokie 识别时，声音怎么处理以 Vokie 的说明为准，它可能会上传到云端。
+- 配了云端 AI 模型，录音的**文字**会发给你选的服务商。不想发就用「本地规则」。
+- 打开云端归档（默认关），文件会传到你自己的 Google Cloud Storage。
+
+录别人说话前先问一声。有些地方，没经过同意录音是违法的。
+
+## 开发
+
+```bash
+cd server/tests && ../.venv/bin/python -m unittest      # 服务端
+ios/tools/bandtest/run.sh                               # 手环协议和拉取流程，用模拟手环
+```
+
+测试素材都是现编的，不用真手环。手环的蓝牙协议见 [docs/PROTOCOL.md](docs/PROTOCOL.md)。
+
+```
+server/  web_app.py 网页和接口 · phone_sync.py 手机同步 · memo_store.py 数据和识别队列
+         tabs.py 选项卡 · diary.py 日记 · ai_engine.py 模型接口 · band_service.py 和 bt_*.py Mac 直连手环
+ios/     Sources/Band/ 蓝牙和协议 · Sources/Sync.swift 跟 Mac 同步 · Sources/Auto.swift 后台自动拉取
+```
+
+许可证：[MIT](LICENSE)

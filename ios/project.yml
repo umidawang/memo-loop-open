@@ -1,0 +1,49 @@
+name: MemoLoop
+options:
+  deploymentTarget: { iOS: "17.0" }
+  createIntermediateGroups: true
+configFiles: { Debug: Config.xcconfig, Release: Config.xcconfig }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  MemoLoop:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      - path: Resources       # sync.json 由 tools/link_mac.py 生成；没有也能编译，只是连不上 Mac
+        buildPhase: resources
+        excludes: [.gitkeep]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: "YES"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 行动
+        CFBundleDevelopmentRegion: zh-Hans
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: LaunchBG }
+        UIBackgroundModes: [audio, external-accessory, bluetooth-central, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).refresh]
+        # 手环声明的配件通道。jd 那组是实测的，ql 那组留着防固件换名
+        UISupportedExternalAccessoryProtocols: [jd.iap2.protocol00, jd.iap2.protocol01, jd.iap2.protocol02, jd.iap2.protocol03, ql.iap2.protocol01, ql.iap2.protocol02, ql.iap2.protocol03]
+        NSBluetoothAlwaysUsageDescription: 手环睡着时要用蓝牙把它叫醒，才能拉取录音
+        NSLocalNetworkUsageDescription: 在同一个网络里直接把录音传到你的 Mac
+        # 直连 Mac 用自签证书，App 自己核对指纹；没有任何明文请求
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIUserInterfaceStyle: Light
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false

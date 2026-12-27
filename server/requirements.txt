@@ -1,0 +1,3 @@
+numpy>=1.26
+bleak>=0.22
+pyobjc-framework-IOBluetooth>=10; sys_platform == "darwin"

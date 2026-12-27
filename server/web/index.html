@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Memo Loop Open</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- ==================== TOP EDITORIAL HEADER ==================== -->
+    <header class="topbar">
+      <div class="brand">
+        <h1 class="brand-title">行动</h1>
+        <span class="brand-sub">手环录音、纪要和日记，存在这台 Mac 和你的手机上</span>
+      </div>
+
+      <div class="top-right">
+        <div class="status-capsule" id="vokieCapsule" title="语音识别服务">
+          <span class="dot" id="vokieDot"></span>
+          <span id="vokieLabel">识别检测中</span>
+        </div>
+
+        <div class="status-capsule" id="btCapsule">
+          <span class="dot" id="svcDot"></span>
+          <span id="svcLabel">设备未连接</span>
+          <span class="capsule-sep" id="btSep"></span>
+          <button class="capsule-btn" id="btnTopReconnect" type="button">重连</button>
+          <button class="capsule-btn danger" id="btnTopDisconnect" type="button" style="display:none;">断开</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== PRIMARY PILL NAV ==================== -->
+    <div class="pill-nav-row">
+      <nav class="pill-nav" id="primaryNav">
+        <button class="nav-pill active" data-view="daily" type="button">
+          纪要 <span class="nav-count" id="navCountMemo">· 0</span>
+        </button>
+        <button class="nav-pill" data-view="todos" type="button">
+          待办 <span class="nav-count" id="navCountTodo">· 0</span>
+        </button>
+        <button class="nav-pill" data-view="workdiary" id="navDiary" type="button">
+          <span data-diary-name>日记</span> <span class="nav-count" id="navCountWork"></span>
+        </button>
+        <button class="nav-pill" data-view="library" type="button">
+          全部录音 <span class="nav-count" id="navCountLib"></span>
+        </button>
+        <button class="nav-pill" data-view="sync" type="button">
+          手环同步
+        </button>
+        <button class="nav-pill" data-view="settings" type="button">
+          设置
+        </button>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn btn-sm" id="btnTranscribeAll" type="button">一键转写全部</button>
+        <button class="btn btn-sm btn-primary" id="btnQuickSyncNav" type="button" style="display:none;">拉取手环录音</button>
+      </div>
+    </div>
+
+    <!-- ==================== STATUS & ENV & ASR BANNERS ==================== -->
+    <div class="env-warn-banner" id="envWarnBanner" style="display: none;">
+      <span class="env-warn-icon">⚠️</span>
+      <div class="env-warn-text" id="envWarnText"></div>
+    </div>
+
+    <div class="status-banner" id="statusBanner">
+      <div id="bannerText"></div>
+      <button class="btn btn-xs" id="btnDismissBanner" type="button">知道了</button>
+    </div>
+
+    <div class="asr-banner" id="asrBanner" style="display: none;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <span class="dot busy"></span>
+        <span id="asrBannerText">正在转写…</span>
+      </div>
+      <span class="pill pill-amber" id="asrPendingPill">队列中</span>
+    </div>
+
+    <!-- ==================== VIEW 1: DAILY JOURNAL (SCREENSHOT INSPIRED) ==================== -->
+    <main class="view-pane active" id="view-daily">
+      <div class="journal-layout">
+        <!-- Left Sticky Column: Proportional Multi-Color Calendar + Mini Digest -->
+        <aside class="journal-sidebar">
+          <section class="card cal-card">
+            <div class="cal-head">
+              <div class="cal-month-title" id="calMonthTitle">--</div>
+              <div class="cal-nav">
+                <button class="cal-nav-btn" id="btnCalPrev" type="button">‹ 上个月</button>
+                <button class="cal-nav-btn" id="btnCalNext" type="button">下个月 ›</button>
+              </div>
+            </div>
+            <div class="cal-weekdays">
+              <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+            <div class="cal-legend" id="calLegend"></div>
+          </section>
+
+          <section class="card side-digest-card">
+            <div class="card-head" style="margin-bottom: 8px;">
+              <div>
+                <div class="card-title" style="font-size: 14px;">当日摘要</div>
+                <div class="card-desc" id="digestMetaSub">--</div>
+              </div>
+              <button class="btn btn-xs" id="btnRegenDigest" type="button">重生成</button>
+            </div>
+            <div class="side-digest-body" id="digestSummaryBody">选择日历上有记录的一天查看当日摘要。</div>
+          </section>
+        </aside>
+
+        <!-- Right Main Column: Search + Direct Colored Domain Tags + Activity Ribbon + Timeline -->
+        <section class="journal-main">
+          <!-- Search Row -->
+          <div class="search-row">
+            <div class="search-box">
+              <span class="search-icon">🔍</span>
+              <input type="text" id="globalSearchInput" placeholder="搜索纪要关键词、人名、逐字稿内容..." />
+            </div>
+            <button class="btn btn-sm" id="btnClearSearch" type="button" style="display:none;">取消</button>
+          </div>
+
+          <!-- Search Results Overlay -->
+          <section class="card search-panel" id="searchPanel" style="display: none;">
+            <div class="card-head" style="margin-bottom: 10px;">
+              <div>
+                <h2 class="card-title" id="searchTitle">搜索结果</h2>
+                <p class="card-desc">点击命中句子可直接跳转到该秒原声播放</p>
+              </div>
+              <button class="btn btn-xs" id="btnCloseSearchPanel" type="button">关闭</button>
+            </div>
+            <div id="searchResults" class="search-results"></div>
+          </section>
+
+          <!-- Direct 1st-Level Colored Domain Tags (No Dropdown!) -->
+          <div class="tag-bar-row">
+            <div class="domain-tags" id="domainTagBar">
+              <button class="domain-tag active" data-domain="all" type="button">全部</button>
+            </div>
+
+            <div class="layout-toggle" id="layoutToggle">
+              <button class="layout-btn" data-cols="1" type="button">单列</button>
+              <button class="layout-btn active" data-cols="2" type="button">双列</button>
+            </div>
+          </div>
+
+          <!-- Selected Date Header + Full-Day Activity Ribbon -->
+          <div class="day-header-bar">
+            <div class="day-title-group">
+              <h2 class="day-serif-title" id="digestDateTitle">--</h2>
+              <span class="day-sub-label" id="digestWeekdaySub">--</span>
+            </div>
+            <div class="day-right-meta">
+              <span id="digestCountLabel">0 篇</span>
+              <button class="btn btn-xs" id="btnQuickWriteWorkDiary" type="button">写入<span data-diary-name>日记</span></button>
+            </div>
+          </div>
+
+          <div class="day-ribbon-wrap">
+            <div class="day-ribbon" id="dayActivityRibbon"></div>
+            <div class="ribbon-labels">
+              <span>08:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>22:00</span>
+            </div>
+          </div>
+
+          <!-- Timeline Cards -->
+          <div class="timeline-list cols-2" id="dayRecList">
+            <div class="empty-state">加载中...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== VIEW 2: TODOS ==================== -->
+    <main class="view-pane" id="view-todos">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">待办事项汇总</h2>
+            <p class="card-desc">从全部已转写真人录音中自动提取（已自动过滤媒体外放视频），勾选状态即时保存</p>
+          </div>
+          <div class="filter-tabs" id="todoFilterTabs">
+            <button class="tab-btn active" data-tfilter="open" type="button">未完成</button>
+            <button class="tab-btn" data-tfilter="all" type="button">全部</button>
+            <button class="tab-btn" data-tfilter="done" type="button">已完成</button>
+          </div>
+        </div>
+        <div class="todo-list" id="globalTodoList">
+          <div class="empty-state">暂无提取到的待办事项</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 3: DIARY ==================== -->
+    <main class="view-pane" id="view-workdiary">
+      <section class="card" style="margin-bottom: 16px;">
+        <div class="card-head" style="margin-bottom: 0;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <h2 class="card-title"><span data-diary-name>日记</span></h2>
+              <span class="pill pill-emerald" id="wdAutoPill">同步后自动写入</span>
+              <span class="pill pill-mute" id="wdCyclePill">每 4 天提炼记忆</span>
+            </div>
+            <p class="card-desc" id="wdMetaSub">--</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btnGenWorkDiary" type="button">写入选中那天</button>
+            <button class="btn btn-sm btn-primary" id="btnDistillMemory" type="button">立即提炼记忆</button>
+            <button class="btn btn-sm" id="btnOpenWorkDiary" type="button">打开日记文件</button>
+            <button class="btn btn-sm" id="btnOpenWorkMemory" type="button">打开记忆文件</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="wd-layout">
+        <section class="card">
+          <div class="card-head" style="margin-bottom: 10px;">
+            <div>
+              <h3 class="card-title">最近几天</h3>
+              <p class="card-desc">只收「<span data-diary-cat></span>」类的录音，不包装，按你的词表纠错</p>
+            </div>
+          </div>
+          <div class="wd-preview" id="wdDiaryBody">加载中...</div>
+        </section>
+
+        <section class="card">
+          <div class="card-head" style="margin-bottom: 10px;">
+            <div>
+              <h3 class="card-title">长期记忆</h3>
+              <p class="card-desc">隔几天自动从日记里提炼出来，方便以后查</p>
+            </div>
+          </div>
+          <div class="wd-preview" id="wdMemoryBody">加载中...</div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ==================== VIEW 4: FULL LIBRARY ==================== -->
+    <main class="view-pane" id="view-library">
+      <section class="card">
+        <div class="library-head">
+          <div>
+            <h2 class="card-title">全部本地录音库</h2>
+            <p class="card-desc" id="outDirLabel">目录加载中...</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div class="filter-tabs" id="filterTabs">
+              <button class="tab-btn active" data-filter="all" type="button">全部</button>
+              <button class="tab-btn" data-filter="transcribed" type="button">已转写</button>
+              <button class="tab-btn" data-filter="untranscribed" type="button">未转写</button>
+              <button class="tab-btn" data-filter="starred" type="button">星标</button>
+              <button class="tab-btn" data-filter="trash" type="button">回收站</button>
+            </div>
+            <select class="select-sm" id="catFilterSelect">
+              <option value="all">全部标签</option>
+            </select>
+            <button class="btn btn-sm" id="btnRefreshFiles" type="button">刷新</button>
+            <button class="btn btn-sm" id="btnOpenFolder" type="button">打开目录</button>
+          </div>
+        </div>
+
+        <div class="rec-list" id="recList">
+          <div class="empty-state">加载本地录音列表中...</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 5: BLUETOOTH & SYNC ==================== -->
+    <main class="view-pane" id="view-sync">
+      <section class="card owner-card">
+        <div>
+          <h2 class="card-title">手环归谁</h2>
+          <p class="card-desc" id="ownerDesc">手环一次只能连一台设备。</p>
+        </div>
+        <div class="filter-tabs" id="ownerTabs" role="group" aria-label="手环归谁">
+          <button class="tab-btn" data-owner="phone" type="button">手机 App</button>
+          <button class="tab-btn" data-owner="mac" type="button">这台 Mac</button>
+        </div>
+      </section>
+
+      <div class="grid-2 phone-grid">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">从手机收到的录音</h2>
+              <p class="card-desc" id="phoneSeen">手机还没连过</p>
+            </div>
+            <span class="pill pill-mute" id="phoneRoute" style="display:none;"></span>
+          </div>
+          <div class="flow-stats">
+            <div><strong id="flowWaiting">0</strong><span>手机上等着传</span></div>
+            <div><strong id="flowWorking">0</strong><span>Mac 在识别</span></div>
+            <div><strong id="flowReturn">0</strong><span>等手机取回</span></div>
+            <div><strong id="flowToday">0</strong><span id="flowTodaySub">今天收到</span></div>
+          </div>
+          <div class="phone-list" id="phoneList"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">手环和手机</h2>
+              <p class="card-desc" id="phoneBandAt">手机还没报过手环状态</p>
+            </div>
+          </div>
+          <dl class="kv-list" id="phoneFacts"></dl>
+        </section>
+      </div>
+
+      <details class="mac-band" id="macBandBox">
+        <summary><span id="macBandTitle">用这台 Mac 连手环</span><span class="bt-note" id="macBandNote"></span></summary>
+      <div class="grid-2">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">手环状态与硬件设置</h2>
+              <p class="card-desc">连上后保持长连接，需要释放时点「断开蓝牙」</p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn btn-sm" id="btnRefreshStatus" type="button">连接手环</button>
+              <button class="btn btn-sm btn-danger" id="btnDisconnectBt" type="button" style="display:none;">断开蓝牙</button>
+            </div>
+          </div>
+
+          <div class="device-hero">
+            <div class="battery-ring">
+              <svg viewBox="0 0 80 80">
+                <circle class="ring-bg" cx="40" cy="40" r="34"></circle>
+                <circle class="ring-fg" id="batteryArc" cx="40" cy="40" r="34" stroke-dasharray="213.6" stroke-dashoffset="213.6"></circle>
+              </svg>
+              <div class="battery-label">
+                <span class="battery-pct" id="batteryPct">--</span>
+                <span class="battery-sub" id="batterySub">电量</span>
+              </div>
+            </div>
+            <div class="device-meta">
+              <div class="device-name-row">
+                <span class="device-name" id="devTitle">XGIMI MP001</span>
+                <span class="pill pill-mute" id="recStatePill">待查询</span>
+                <span class="pill pill-mute" id="blockerPill">拦截状态未知</span>
+              </div>
+              <div class="meta-kv">
+                <span>固件 <strong id="devVer">--</strong></span>
+                <span>SN <strong id="devSn">--</strong></span>
+                <span>MAC <strong id="devMac">--</strong></span>
+                <span>开始录音 <strong id="devStartTs">--</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-list">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">长时间离线录音（01/32）</div>
+                <div class="setting-sub">开启后支持脱离手机在手环本地持续录制</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkLongRecord" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row" style="flex-direction: column; align-items: stretch;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                  <div class="setting-title">勿扰禁录时段（01/3B）</div>
+                  <div class="setting-sub">在此时间段内手环会自动暂停离线录音；不需要请保持关闭</div>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="chkQuietEnabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="quiet-controls" id="quietControls">
+                <label for="quietStart">开始</label>
+                <input class="time-input" type="time" id="quietStart" value="23:00" />
+                <label for="quietEnd">结束</label>
+                <input class="time-input" type="time" id="quietEnd" value="07:00" />
+                <span class="bt-note">手环本地时间</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-footer">
+            <span class="bt-note">若连不上，请先确认手机蓝牙未占用手环</span>
+            <button class="btn btn-primary btn-sm" id="btnApplySettings" type="button">保存设置到手环</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">离线录音拉取</h2>
+              <p class="card-desc">导出 16kHz WAV 并自动排队转写、分类和写日记</p>
+            </div>
+            <span class="pill pill-emerald" id="modeBadge">完整拉取推荐</span>
+          </div>
+
+          <div class="mode-grid">
+            <button class="mode-option active" id="optFullConsume" data-mode="full_consume" type="button">
+              <div class="mode-top">
+                <span class="mode-title">100% 完整连拉</span>
+                <span class="pill pill-emerald">推荐</span>
+              </div>
+              <div class="mode-sub">一次性完整拉出队列中全部音频并释放闪存，永久存在 Mac 本地，想删想留完全自由。</div>
+            </button>
+
+            <button class="mode-option" id="optRetain99" data-mode="retain_99" type="button">
+              <div class="mode-top">
+                <span class="mode-title">99% 断点保留</span>
+                <span class="pill pill-amber">留给手机同步</span>
+              </div>
+              <div class="mode-sub">保留尾部约 8KB 不出队，方便连回手机 App 同步（极短音频仍可能出队）。</div>
+            </button>
+          </div>
+
+          <div class="retain-options" id="retainOptionsBox" style="display:none;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="bt-note">保留阈值</span>
+              <button class="chip" data-pct="95" type="button">95%</button>
+              <button class="chip" data-pct="98" type="button">98%</button>
+              <button class="chip active" data-pct="99" type="button">99%</button>
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-dim);">
+              <input type="checkbox" id="chkLoopAll" checked /> 连续拉取全部
+            </label>
+          </div>
+
+          <div class="setting-row" id="rowAutoDiscover" style="margin-bottom: 12px;">
+            <div>
+              <div class="setting-title">后台自动守候同步</div>
+              <div class="setting-sub">每 20 秒低功耗探测手环广播，手机断开后自动拉取并转写</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="chkAutoSyncDiscover" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="btnStartSync" type="button">开始拉取离线录音</button>
+            <button class="btn btn-danger" id="btnAbortSync" type="button" style="display:none;">中止传输</button>
+          </div>
+
+          <div class="progress-box" id="progressBox" style="display:none;">
+            <div class="progress-head">
+              <span id="progLabel">准备中...</span>
+              <span id="progPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progFill"></div>
+            </div>
+            <div class="progress-foot">
+              <span id="progBytes">0 KB</span>
+              <span id="progSeg">第 0 段</span>
+            </div>
+          </div>
+
+        </section>
+      </div>
+      </details>
+
+      <section class="card" style="margin-top:18px;">
+        <div class="card-head" style="margin-bottom:10px;"><h2 class="card-title">运行日志</h2></div>
+        <div class="log-box" id="logBox">还没有日志</div>
+      </section>
+    </main>
+
+    <!-- ==================== VIEW 6: SETTINGS ==================== -->
+    <main class="view-pane" id="view-settings">
+      <div class="grid-2">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">转写和日记</h2>
+              <p class="card-desc">识别用本机的 Vokie，或者你自己的识别程序</p>
+            </div>
+            <button class="btn btn-sm" id="btnCheckVokie" type="button">重新检测</button>
+          </div>
+
+          <div class="setting-list">
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">识别服务</div>
+                <div class="setting-sub" id="vokieDetailText">检测中...</div>
+              </div>
+              <span class="pill pill-mute" id="vokieDetailPill">--</span>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">本人声纹模板（去手机外放）</div>
+                <div class="setting-sub" id="vpDetailText">检测中...</div>
+              </div>
+              <span class="pill pill-mute" id="vpDetailPill">--</span>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">手环蓝牙地址</div>
+                <div class="setting-sub">只有让 Mac 直接连手环才用得上。空着就按名字找已配对的</div>
+              </div>
+              <input class="input-full" style="max-width:190px;" type="text" id="inpBandMac" placeholder="自动查找" spellcheck="false" />
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">转写语言</div>
+                <div class="setting-sub">中英混合选 zh 即可</div>
+              </div>
+              <select class="select-sm" id="selVokieLocale">
+                <option value="zh">中文 (zh)</option>
+                <option value="en">English (en)</option>
+              </select>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">同步新录音后自动转写</div>
+                <div class="setting-sub">收到新录音就排队识别</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkAutoTranscribe" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">自动跳过 0% 纯静音片段</div>
+                <div class="setting-sub">无声废片直接跳过，省时省算力</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkSkipSilent" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">识别完自动写日记</div>
+                <div class="setting-sub">日记写哪一类、放在哪，在下面「选项卡」里改</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkWorkDiaryAuto" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">多久提炼一次长期记忆</div>
+                <div class="setting-sub">要配好 AI 模型才会提炼</div>
+              </div>
+              <select class="select-sm" id="selWorkMemoryPeriod">
+                <option value="3">每 3 天</option>
+                <option value="4" selected>每 4 天（推荐）</option>
+                <option value="7">每 7 天</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">转写完成后自动清理 .wav（省空间）</div>
+                <div class="setting-sub">永久保留原始 .bin 与播放用 .ogg，需要 .wav 时按需重建</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkCleanupWav" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div>
+                <div class="setting-title">存储与数据维护</div>
+                <div class="setting-sub">一键清理历史已转写 .wav，或按手环时间戳去重短残片</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-xs" id="btnCleanupWavs" type="button">清理历史 WAV</button>
+                <button class="btn btn-xs" id="btnDedupRecordings" type="button">清理重复录音</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">AI 模型</h2>
+              <p class="card-desc">默认用本地规则，不联网。选了云端模型，录音的文字会发给对应的服务商</p>
+            </div>
+            <span class="pill pill-emerald" id="aiModeBadge">本地规则</span>
+          </div>
+
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="selLlmProvider">总结引擎</label>
+              <select class="input-full" id="selLlmProvider">
+                <option value="local">本地规则（不用 Key，不联网）</option>
+                <option value="openai_compat">OpenAI 兼容接口（填自己的地址和 Key）</option>
+                <option value="gemini">Google Gemini API</option>
+                <option value="vertex_ai">Google Vertex AI（用本机 gcloud 登录）</option>
+              </select>
+            </div>
+
+            <div id="vertexFields" style="display: none;">
+              <div class="form-field">
+                <label for="inpVertexModel">模型名称</label>
+                <input class="input-full" type="text" id="inpVertexModel" placeholder="gemini-3.8-flash" />
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <div class="form-field">
+                  <label for="inpVertexProject">GCP Project ID</label>
+                  <input class="input-full" type="text" id="inpVertexProject" placeholder="你的 GCP 项目 ID" />
+                </div>
+                <div class="form-field">
+                  <label for="inpVertexLocation">Location</label>
+                  <input class="input-full" type="text" id="inpVertexLocation" placeholder="global" />
+                </div>
+              </div>
+              <div class="bt-note" id="vertexAdcHint" style="margin-top:2px;">使用本机 gcloud ADC 认证</div>
+            </div>
+
+            <div id="llmApiFields" style="display: none;">
+              <div class="form-field">
+                <label for="inpLlmBaseUrl">API Base URL（Gemini 留空用官方地址）</label>
+                <input class="input-full" type="text" id="inpLlmBaseUrl" placeholder="https://api.openai.com/v1" />
+              </div>
+
+              <div class="form-field">
+                <label for="inpLlmModel">模型名称</label>
+                <input class="input-full" type="text" id="inpLlmModel" placeholder="模型名，照服务商的写" />
+              </div>
+
+              <div class="form-field">
+                <label for="inpLlmApiKey">API Key（仅存在本机 SQLite，权限 0600）</label>
+                <div style="display:flex; gap:8px;">
+                  <input class="input-full" type="password" id="inpLlmApiKey" placeholder="输入新 Key（留空保持已保存的 Key）" />
+                  <button class="btn btn-sm btn-danger" id="btnClearKey" type="button" style="display:none;">清除</button>
+                </div>
+                <div class="bt-note" id="savedKeyHint" style="margin-top:4px;">尚未保存 Key</div>
+              </div>
+            </div>
+
+            <div class="setting-row" style="margin-top:4px;">
+              <div>
+                <div class="setting-title">用 Gemini 决策模型帮忙分类</div>
+                <div class="setting-sub" id="decisionLabelStat">要有 Gemini Key，拿不准的标「待确认」</div>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="chkDecisionEnabled" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label for="inpCustomPrompt">自定义总结偏好（可选）</label>
+              <textarea class="input-full" id="inpCustomPrompt" rows="2" placeholder="例如：重点记下数字、日期和要跟进的人"></textarea>
+            </div>
+          </div>
+
+          <div class="setting-footer">
+            <button class="btn btn-sm" id="btnTestAi" type="button">测试连通性</button>
+            <button class="btn btn-primary btn-sm" id="btnSaveAiSettings" type="button">保存全部设置</button>
+          </div>
+        </section>
+      </div>
+      <section class="card" style="margin-top:18px;" id="tabsCard">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">选项卡</h2>
+            <p class="card-desc">录音分成哪几类，你自己定。手机 App 下次同步时跟着变</p>
+          </div>
+          <button class="btn btn-sm" id="btnAddTab" type="button">加一类</button>
+        </div>
+        <div class="tab-rows" id="tabRows"></div>
+        <p class="bt-note" id="tabsNote">「媒体外放」「静音/无内容」「未分类」是自带的，不能改。删掉一类，里面的录音会变成「未分类」，不会丢。</p>
+
+        <div class="form-stack tab-diary">
+          <label class="tab-check"><input type="checkbox" id="chkDiaryOn" /> 把其中一类自动写成日记</label>
+          <div class="tab-grid" id="diaryFields">
+            <div class="form-field"><label for="inpDiaryName">日记叫什么</label><input class="input-full" type="text" id="inpDiaryName" maxlength="12" /></div>
+            <div class="form-field"><label for="selDiaryCat">写哪一类</label><select class="input-full" id="selDiaryCat"></select></div>
+            <div class="form-field wide"><label for="inpDiaryDir">放在哪个文件夹</label><input class="input-full" type="text" id="inpDiaryDir" spellcheck="false" /></div>
+            <div class="form-field wide"><label for="inpDiaryAbout">告诉 AI 你的情况（可选）</label><textarea class="input-full" id="inpDiaryAbout" rows="3" placeholder="例如：我是做什么的、日记想记什么、哪些事不要写进去"></textarea></div>
+            <div class="form-field"><label for="inpDiaryOutline">长期记忆分哪几块，一行一块（可选）</label><textarea class="input-full" id="inpDiaryOutline" rows="4" placeholder="项目进展&#10;学到的办法&#10;待跟进"></textarea></div>
+            <div class="form-field"><label for="inpDiaryGloss">纠错词表，一行一条（可选）</label><textarea class="input-full" id="inpDiaryGloss" rows="4" placeholder="听错的=对的"></textarea></div>
+          </div>
+        </div>
+        <div class="setting-footer">
+          <label class="tab-check">都对不上时归到 <select class="select-sm" id="selFallback"></select></label>
+          <button class="btn btn-primary btn-sm" id="btnSaveTabs" type="button">保存选项卡</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== DETAIL DRAWER ==================== -->
+  <div class="drawer-backdrop" id="detailBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer">
+    <div class="drawer-head">
+      <div style="min-width: 0; flex: 1;">
+        <input class="input-full" id="detailTitleInput" type="text" placeholder="录音标题..." style="font-weight:600; font-size:15px;" />
+      </div>
+      <button class="btn btn-sm" id="btnCloseDetail" type="button">关闭</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-section">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <select class="select-sm" id="detailCategorySelect">
+            </select>
+            <button class="btn btn-xs" id="btnConfirmCat" type="button" style="display:none; background:#fef3c7; border-color:#f59e0b; color:#92400e;">✓ 确认分类</button>
+            <button class="btn btn-xs" id="btnDetailStar" type="button">☆ 星标</button>
+            <button class="btn btn-xs" id="btnDetailPlay" type="button">▶ 播放原声</button>
+          </div>
+          <span class="bt-note" id="detailFileMeta">--</span>
+        </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-xs" id="btnDetailTranscribe" type="button">重新转写</button>
+          <button class="btn btn-xs" id="btnDetailSummarize" type="button">重新总结</button>
+          <button class="btn btn-xs" id="btnCopyTranscript" type="button">复制逐字稿</button>
+          <button class="btn btn-xs" id="btnDetailSoftDel" type="button">移入回收站</button>
+          <button class="btn btn-xs btn-danger" id="btnDetailHardDel" type="button">彻底删除</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-mini-title">内容摘要</div>
+        <div id="detailSummaryText" style="font-size:13.5px; color:var(--ink-dim); line-height:1.65;">--</div>
+        <div id="detailTagsRow" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;"></div>
+      </div>
+
+      <div class="drawer-section" id="detailTopicsSection" style="display:none;">
+        <div class="section-mini-title">话题切分块（按时间 · 点击跳转播放）</div>
+        <div id="detailTopicsList" class="topic-list"></div>
+      </div>
+
+      <div class="drawer-section" id="detailTodoSection">
+        <div class="section-mini-title">提取待办</div>
+        <div class="todo-list" id="detailTodoList"></div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="section-mini-title">带时间戳逐字稿（点击任意一句直接跳播）</div>
+        <div class="seg-list" id="detailTranscriptList"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== STICKY BOTTOM AUDIO PLAYER ==================== -->
+  <div class="player-bar" id="playerBar">
+    <button class="play-circle" id="playerToggleBtn" type="button">▶</button>
+    <div class="player-info">
+      <div class="player-name" id="playerName">--</div>
+      <div class="player-meta" id="playerMeta">--</div>
+    </div>
+    <div class="player-seek-wrap">
+      <span id="playerCur">00:00</span>
+      <input type="range" id="playerSeek" min="0" max="100" step="0.1" value="0" />
+      <span id="playerDur">00:00</span>
+    </div>
+    <button class="btn btn-xs" id="playerSpeedBtn" type="button">1.0x</button>
+    <a class="btn btn-xs" id="playerDownloadBtn" href="#" download>下载 WAV</a>
+    <audio id="audioEl" preload="metadata"></audio>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

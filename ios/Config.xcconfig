@@ -1,0 +1,6 @@
+// 不用改这个文件。把自己的团队和 App ID 写进同目录的 Local.xcconfig（不进仓库）：
+//   DEVELOPMENT_TEAM = 你的团队 ID
+//   APP_ID = com.你的名字.memoloop
+APP_ID = com.example.memoloop
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

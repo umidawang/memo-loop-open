@@ -1,0 +1,34 @@
+# 连你 Mac 的钥匙、你的开发者团队：绝对不要提交
+ios/Resources/*
+!ios/Resources/.gitkeep
+ios/Local.xcconfig
+.env
+*.pem
+app.json
+
+# 录音和数据（正常情况下在代码目录外面，这里再挡一道）
+*.wav
+*.ogg
+*.bin
+*.caf
+*.part
+*.db
+*.db-*
+tabs.json
+memo.json
+.recordings_meta.json
+recordings/
+archive/
+
+# 编译产物
+*.ipa
+*.xcarchive
+*.mobileprovision
+*.p12
+ios/*.xcodeproj/
+ios/Info.plist
+build/
+DerivedData/
+.venv/
+__pycache__/
+.DS_Store
